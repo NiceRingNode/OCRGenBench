@@ -16,7 +16,7 @@
 
 </div>
 
-**OCRGenBench** is the most comprehensive benchmark to date for evaluating the OCR generative capabilities of generative models. It pioneers the unification of text-to-image (T2I) generation, text editing, and OCR-related image-to-image (I2I) translation to comprehensively reflect a model's visual text synthesis abilities — referred to as *OCR generative capabilities*. The benchmark covers 5 common text categories and 33 OCR generative tasks, comprising 1,060 challenging, human-annotated samples with dense text, varied layouts, multiple aspect ratios, and bilingual content. We additionally introduce a unified evaluation metric, **OCRGenScore**, which assesses text accuracy, instruction following, visual quality, and structural consistency in visual text synthesis.
+**OCRGenBench** is the most comprehensive benchmark to date for evaluating the OCR generative capabilities of generative models. It pioneers the unification of text-to-image (T2I) generation, text editing, and OCR-related image-to-image (I2I) translation to comprehensively reflect a model's visual text synthesis abilities — referred to as *OCR generative capabilities*. The benchmark covers 5 common text categories and 33 OCR generative tasks, comprising 3,160 challenging, human-annotated samples with dense text, varied layouts, multiple aspect ratios, and bilingual content. We additionally introduce a unified evaluation metric, **OCRGenScore**, which assesses text accuracy, instruction following, visual quality, and structural consistency in visual text synthesis.
 
 > *This repository was formerly known as **Awesome Generative Models for OCR**, which included only an empirical evaluation of image generation capabilities across 7 models. We have since expanded it into a full **benchmark** and evaluation framework, enabling reproducible evaluation on an unlimited number of models.*
 
@@ -24,6 +24,8 @@
 
 ### 📌 Pinned
 
+- 🎉 **[November 2026]** Our paper has been accepted to SCIENCE CHINA Information Sciences (SCIS)! The dataset has been extended to 3,160 samples (previously 1,060 samples) and evaluation process has been improved. We will upload the new data and evaluation code as soon as possible.
+ 
 - 🚀 **[April 2026]** [Dataset](https://huggingface.co/datasets/PeirongZhang/OCRGenBench) and evaluation scripts are published.
 
 - 🚀 **[March 2026]** Our **online leaderboard** is now live: [OCRGenBench Leaderboard](https://niceringnode.github.io/Awesome-Generative-Models-for-OCR/leaderboard/).
