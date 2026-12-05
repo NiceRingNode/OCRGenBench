@@ -103,8 +103,9 @@ def flow2sparsearrow(flow,arrowscale=2,step=60):
     # fig.patch.set_alpha(0)  # 整个图像背景透明
     # ax.set_facecolor((0, 0, 0, 0))  # 坐标区域背景透明
     fig.canvas.draw()
-    flow_arrow = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8)
-    flow_arrow = flow_arrow.reshape(fig.canvas.get_width_height()[::-1] + (3,))
+    buf = fig.canvas.buffer_rgba()
+    flow_arrow = np.frombuffer(buf, dtype=np.uint8).reshape(fig.canvas.get_width_height()[::-1] + (4,))
+    flow_arrow = flow_arrow[:, :, :3]
     flow_arrow = cv2.cvtColor(flow_arrow, cv2.COLOR_RGB2BGR)
     plt.close()
     return flow_arrow

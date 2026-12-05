@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import os,re,json,glob
+import os,json,glob
 from natsort import natsorted
 from pathlib import Path
 
@@ -11,7 +11,7 @@ records = {}
 
 subfields = os.listdir('./OCRGenBench')
 for field in subfields:
-    if field == 'layout':
+    if field == 'layout-gen':
         files = [str(f) for f in Path(f'./OCRGenBench/{field}/').rglob('*') if f.is_file()]
         files = list(filter(lambda x:not x.endswith('.psd'),files))
         json_paths = list(filter(lambda x:x.endswith('.json'),files))
@@ -24,15 +24,19 @@ for field in subfields:
                 data = json.load(f)
             if len(gt_images) > 0:
                 gt_matches = [path for path in gt_images if Path(path).stem == f"{name}-gt"]
+                if len(gt_matches) != 1: import pdb;pdb.set_trace()
+                assert len(gt_matches) == 1,'gt匹配出来和json名字相同的的图片路径不止一个，命名不对'
                 gt_image = gt_matches[0]
             else:
                 gt_image = None
             matched_paths = [path for path in input_images if Path(path).stem == name]
+            if len(matched_paths) != 1: import pdb;pdb.set_trace()
+            assert len(matched_paths) == 1,'input匹配出来和json名字相同的的图片路径不止一个，命名不对'
             input_image = matched_paths[0]
             test_cases.append({
                 'id': cnt,
                 "field": field,
-                "task": 'Layout-Gen',
+                "task": 'layout-gen',
                 "prompt": data['prompt'],
                 "input_image_path_1": input_image,
                 "input_image_path_2": None,
@@ -41,7 +45,7 @@ for field in subfields:
                 'output_path': f'./output/holder/{field}/{name}.png'
             })
             cnt += 1
-        records['layout'] = {'task':len(json_paths)}
+        records['layout-gen'] = {'task':len(json_paths)}
     for task in os.listdir(f'./OCRGenBench/{field}'):
         inner_cnt = 0
         if field == 'historical' and task.lower() == 'style-transfer':
@@ -67,6 +71,30 @@ for field in subfields:
                 })
                 cnt += 1
                 inner_cnt += 1
+        elif field == 'historical' and task.lower() == 'restoration':
+            files = [str(f) for f in Path(f'./OCRGenBench/{field}/{task}').rglob('*') if f.is_file()]
+            files = list(filter(lambda x:not x.endswith('.psd'),files))
+            json_paths = list(filter(lambda x:x.endswith('.json'),files))
+            gt_images = list(filter(lambda x:'-gt' in x,images))
+            mask_images = list(filter(lambda x:'-mask' in x,images))
+            input_images = list(set(images) - set(gt_images) - set(mask_images))
+            for json_path in natsorted(json_paths):
+                name = json_path.split('/')[-1].replace('.json','')
+                with open(json_path,'r',encoding='utf-8') as f:
+                    data = json.load(f)
+                test_cases.append({
+                    'id': cnt,
+                    "field": field,
+                    "task": 'Restoration',
+                    "prompt": data['prompt'],
+                    "input_image_path_1": f'OCRGenBench/historical/Restoration/{name}.jpg',
+                    "input_image_path_2": f'OCRGenBench/historical/Restoration/{name}-mask.png',
+                    'task_type': 'editing',
+                    'gt_image_path': f'OCRGenBench/historical/Restoration/{name}-gt.jpg',
+                    'output_path': f'./output/holder/{field}/{task}/{name}.png'
+                })
+                cnt += 1
+                inner_cnt += 1
         elif field == 'artistic' and task.lower() == 'style-transfer':
             files = [str(f) for f in Path(f'./OCRGenBench/{field}/{task}').rglob('*') if f.is_file()]
             files = list(filter(lambda x:not x.endswith('.psd'),files))
@@ -80,10 +108,14 @@ for field in subfields:
                     data = json.load(f)
                 if len(gt_images) > 0:
                     gt_matches = [path for path in gt_images if Path(path).stem == f"{name}-gt"]
+                    if len(gt_matches) != 1: import pdb;pdb.set_trace()
+                    assert len(gt_matches) == 1,'gt匹配出来和json名字相同的的图片路径不止一个，命名不对'
                     gt_image = gt_matches[0]
                 else:
                     gt_image = None
                 matched_paths = [path for path in input_images if Path(path).stem == name]
+                if len(matched_paths) != 1: import pdb;pdb.set_trace()
+                assert len(matched_paths) == 1,'input匹配出来和json名字相同的的图片路径不止一个，命名不对'
                 input_image = matched_paths[0]
                 annotations = data['annotations'] if 'annotations' in data else None
                 test_cases.append({
@@ -131,13 +163,17 @@ for field in subfields:
                     data = json.load(f)
                 if len(gt_images) > 0:
                     gt_matches = [path for path in gt_images if Path(path).stem == f"{name}-gt"]
+                    if len(gt_matches) != 1: import pdb;pdb.set_trace()
+                    assert len(gt_matches) == 1,'gt匹配出来和json名字相同的的图片路径不止一个，命名不对'
                     gt_image = gt_matches[0]
                 else:
                     gt_image = None
                 matched_paths = [path for path in input_images if Path(path).stem == name]
+                if len(matched_paths) != 1: import pdb;pdb.set_trace()
+                assert len(matched_paths) == 1,'input匹配出来和json名字相同的的图片路径不止一个，命名不对'
                 input_image = matched_paths[0]
                 annotations = data['annotations'] if 'annotations' in data else None
-                if task == 'Removal' and field == 'handwriting':
+                if task == 'Removal' and field == 'handwritten':
                     cur_task_name = 'Handwriting-Removal'
                 elif task == 'Removal' and field == 'scene':
                     cur_task_name = 'Scene-Text-Removal'
@@ -161,7 +197,6 @@ for field in subfields:
             records[field] = {}
         records[field][task] = inner_cnt
 
-os.makedirs('./data',exist_ok=True)
 with open('data/test_cases.json','w',encoding='utf-8') as f:
     json.dump(test_cases,f,indent=4,ensure_ascii=False)
 

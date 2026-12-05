@@ -4,11 +4,11 @@
   <a href="http://dlvc-lab.net/lianwen/"><img alt="SCUT DLVC Lab" src="https://img.shields.io/badge/SCUT-DLVC_Lab-A85882?logo=Academia&logoColor=white"></a>
   <a href="https://arxiv.org/abs/2507.15085"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2507.15085-CE0000?logo=arXiv&logoColor=white&labelColor=gray"></a>
   <a href="https://huggingface.co/datasets/PeirongZhang/OCRGenBench"><img alt="HuggingFace Paper" src="https://img.shields.io/badge/🤗_HuggingFace-Dataset-FFBF00?labelColor=gray"></a>
-  <a href="https://niceringnode.github.io/Awesome-Generative-Models-for-OCR/leaderboard/"><img alt="Leaderboard" src="https://img.shields.io/badge/Leaderboard-Live-4C9AFF?logo=readthedocs&logoColor=white&labelColor=gray"></a>
+  <a href="https://niceringnode.github.io/OCRGenBench/leaderboard/"><img alt="Leaderboard" src="https://img.shields.io/badge/Leaderboard-Live-4C9AFF?logo=readthedocs&logoColor=white&labelColor=gray"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache_2.0-008844?logo=apache&logoColor=white&labelColor=gray"></a>
 <p></p>
-<img src="https://img.shields.io/github/stars/NiceRingNode/Awesome-Generative-Models-for-OCR?color=yellow" alt="Stars">
-<img src="https://img.shields.io/github/forks/NiceRingNode/Awesome-Generative-Models-for-OCR?color=yellow" alt="Forks">
+<img src="https://img.shields.io/github/stars/NiceRingNode/OCRGenBench?color=yellow" alt="Stars">
+<img src="https://img.shields.io/github/forks/NiceRingNode/OCRGenBench?color=yellow" alt="Forks">
 
 <p align="center">
   <img src="asset/logo.png" width="450">
@@ -16,9 +16,7 @@
 
 </div>
 
-**OCRGenBench** is the most comprehensive benchmark to date for evaluating the OCR generative capabilities of generative models. It pioneers the unification of text-to-image (T2I) generation, text editing, and OCR-related image-to-image (I2I) translation to comprehensively reflect a model's visual text synthesis abilities — referred to as *OCR generative capabilities*. The benchmark covers 5 common text categories and 33 OCR generative tasks, comprising 3,160 challenging, human-annotated samples with dense text, varied layouts, multiple aspect ratios, and bilingual content. We additionally introduce a unified evaluation metric, **OCRGenScore**, which assesses text accuracy, instruction following, visual quality, and structural consistency in visual text synthesis.
-
-> *This repository was formerly known as **Awesome Generative Models for OCR**, which included only an empirical evaluation of image generation capabilities across 7 models. We have since expanded it into a full **benchmark** and evaluation framework, enabling reproducible evaluation on an unlimited number of models.*
+**OCRGenBench** is the most comprehensive benchmark to date for evaluating the OCR generative capabilities of generative models. It pioneers the unification of text-to-image (T2I) generation, text editing, and OCR-related image-to-image (I2I) translation to comprehensively reflect a model's visual text synthesis abilities — referred to as *OCR generative capabilities*. The benchmark covers 5 common text categories and 33 OCR generative tasks, comprising 3,160 challenging, human-annotated samples with dense text, varied layouts, multiple aspect ratios, and bilingual content. We additionally introduce a unified evaluation metric, **OCRGenScore**, which assesses text accuracy, instruction following, visual quality, and structural consistency in visual text synthesis. We evaluate 20 state-of-the-art closed-source and open-source models, including specialized generators (*e.g.*, GPT-Image-2, Qwen-Image-3.0-Pro) and unified understanding and generation models (*e.g.*, Nano Banana Pro), and further draw some crucial findings.
 
 ## <div align="center" id="news">📃 News</div> <!-- omit in toc -->
 
@@ -28,7 +26,7 @@
  
 - 🚀 **[April 2026]** [Dataset](https://huggingface.co/datasets/PeirongZhang/OCRGenBench) and evaluation scripts are published.
 
-- 🚀 **[March 2026]** Our **online leaderboard** is now live: [OCRGenBench Leaderboard](https://niceringnode.github.io/Awesome-Generative-Models-for-OCR/leaderboard/).
+- 🚀 **[March 2026]** Our **online leaderboard** is now live: [OCRGenBench Leaderboard](https://niceringnode.github.io/OCRGenBench/leaderboard/).
 
 - 🎉 **[March 2026]** We propose **OCRGenBench**, a comprehensive benchmark for evaluating multi-dimensional OCR generative capabilities (visual text synthesis capabilities).
 
@@ -43,8 +41,8 @@
 ## <div align="center" id="environment">🍺 Environment</div> <!-- omit in toc -->
 
 ```bash
-git clone https://github.com/NiceRingNode/Awesome-Generative-Models-for-OCR.git
-cd Awesome-Generative-Models-for-OCR
+git clone https://github.com/NiceRingNode/OCRGenBench.git
+cd OCRGenBench
 conda create -n ocrgen python=3.11.8
 conda activate ocrgen
 pip install -r requirements.txt
@@ -82,9 +80,9 @@ The resulting `data/test_cases.json` follows this format:
 ]
 ```
 
-### 🖼️ Generating Result Images
+### 🖼️ Generating/Editing Images
 
-#### Generating Images from Open-Source Models
+#### Inference with Open-Source Models
 
 1. Download pretrained weights from HuggingFace using `download.py`. Model weights will be saved under `models/`.
 
@@ -123,6 +121,8 @@ def get_model_functions(model_name):
         ...
 ```
 
+**Notably, we have already provided ready-to-use implementations of multiple models (*e.g.*, BAGEL, FireRed-Image-Edit) for user convenience. You only need to download the pretrained weights and update the model path in the corresponding `__init__.py` file of each model.** 
+
 5. Run inference:
 
 ```bash
@@ -131,9 +131,9 @@ CUDA_VISIBLE_DEVICES=0 python inference.py --model longcat
 
 > Multiple GPUs can be used for inference if needed.
 
-#### Generating Images from Closed-Source Models
+#### Inference with Closed-Source Models
 
-We currently support `Nano Banana Pro`, `GPT-Image-1.5`, and `Seedream-4.5`. To evaluate these models or their variants (e.g., `Nano Banana 2`, `GPT-Image-1`, `Seedream-5.0`), set the corresponding API credentials:
+We currently support `Nano Banana Pro`, `GPT-Image-2`, and `Seedream-5.0`. To evaluate these models or their variants (e.g., `Nano Banana 2`, `GPT-Image-2.6`), set the corresponding API credentials:
 
 ```bash
 export OPENAI_BASE_URL='https://xxx'
@@ -157,20 +157,20 @@ Other closed-source models can be evaluated by following the same procedure and 
 
 ### 📊 Computing Metrics
 
-Export your OpenAI credentials for VIEScore, an LLM-as-Judge metric backed by `GPT-5`:
+1. Export your OpenAI credentials for VIEScore, an VLM-as-Judge metric backed by `GPT-5.6-Terra`:
 
 ```bash
 export OPENAI_BASE_URL='https://xxx'
 export OPENAI_API_KEY='sk-xxx'
 ```
 
-Compute all metrics with:
+2. Download the pretrained weights of GLM-OCR and PaddleVL-1.6 from Hugging Face. These two models are used to recognize text for text accuracy computation. Then, update the respective model paths in `glm.py` and `paddlevl.py`.
+
+3. Compute all metrics with:
 
 ```bash
 python eval.py --model model_name  # e.g., gemini-3-pro-image-preview
 ```
-
-> **[Todo]** `eval.py` will soon support exporting `.xlsx` files for leaderboard submission.
 
 ## <div align="center" id="data-categorization">🌏 Data Categorization</div> <!-- omit in toc -->
 
@@ -180,28 +180,20 @@ OCRGenBench encompasses five major text scenarios and 33 OCR generative tasks, c
 
 ## <div align="center" id="data-distribution">🍨 Data Distribution</div> <!-- omit in toc -->
 
-OCRGenBench comprises 1,060 high-quality, manually annotated samples. Their distribution is shown below:
+OCRGenBench comprises 3,160 high-quality, manually or AI-assisted annotated samples. Their distribution is shown below:
 
 ![Distribution](./asset/example.png)
 
 ## <div align="center" id="leaderboard">🎓 Leaderboard</div> <!-- omit in toc -->
 
-> **Performance by task (main leaderboard)**
-
-![Leaderboard Task 1](./asset/task1.png)
-
-![Leaderboard Task 2](./asset/task2.png)
-
----
-
-> *View the full interactive leaderboard: [**OCRGenBench Leaderboard**](https://niceringnode.github.io/Awesome-Generative-Models-for-OCR/leaderboard/)*
+The full interactive leaderboard is here: [**OCRGenBench Leaderboard**](https://niceringnode.github.io/OCRGenBench/leaderboard/)*
 
 ## <div align="center" id="citation">📋 Citation</div> <!-- omit in toc -->
 
 If you find our work helpful, please consider citing our paper:
 
 ```bibtex
-@article{zhang2025ocrgenbench,
+@article{ocrgenbench2025zhang,
   title={{OCRGenBench: A Comprehensive Benchmark for Evaluating OCR Generative Capabilities}},
   author={Zhang, Peirong and Xu, Haowei and Zhang, Jiaxin and Zheng, Xuhan and Xu, Guitao and Zhang, Yuyi and Liu, Junle and Yang, Zhenhua and Zhou, Wei and Jin, Lianwen},
   journal={arXiv preprint arXiv:2507.15085},
@@ -221,4 +213,4 @@ Copyright 2025–2026, [Deep Learning and Vision Computing (DLVC) Lab](http://ww
 
 ## <div align="center" id="star-history">⭐ Star History</div> <!-- omit in toc -->
 
-[![Star History](https://api.star-history.com/svg?repos=NiceRingNode/Awesome-Generative-Models-for-OCR&type=Timeline)](https://star-history.com/#NiceRingNode/Awesome-Generative-Models-for-OCR&Timeline)
+[![Star History](https://api.star-history.com/svg?repos=NiceRingNode/OCRGenBench&type=Timeline)](https://star-history.com/#NiceRingNode/OCRGenBench&Timeline)

@@ -3,7 +3,7 @@ import requests
 from io import BytesIO, StringIO
 from typing import Union, Optional, Tuple, List
 from PIL import Image, ImageOps
-import os
+import os, mimetypes
 from openai import OpenAI
 
 def get_api_key(file_path):
@@ -79,9 +79,11 @@ def load_image(image: Union[str, Image.Image], format: str = "RGB", size: Option
     return image
 
 class GPT4v():
-    def __init__(self, are_images_encoded=False, model_name="gpt-4-vision-preview"):
+    def __init__(self, are_images_encoded=False, model_name="gpt-4v"):
         base_url = os.getenv('OPENAI_BASE_URL')
         api_key = os.getenv('OPENAI_API_KEY')
+        base_url = 'https://cn2.ppxcode.com/v1/'
+        api_key = 'sk-18a4ef0b3a34c5c5a9929bee5689992bdcdd382ea756ff3020c7d20a96811c23'
         self.client = OpenAI(api_key=api_key,base_url=base_url)
 
         self.model_name = model_name
@@ -98,9 +100,10 @@ class GPT4v():
         if not isinstance(image_links, list):
             image_links = [image_links]
         for image_link in image_links:
+            mime_type, _ = mimetypes.guess_type(image_link)
             visual_dict = {
                 "type": "image_url",
-                "image_url": {"url": f"data:image/jpeg;base64,{encode_pil_image(image_link)}"}
+                "image_url": {"url": f"data:{mime_type};base64,{encode_pil_image(image_link)}"}
             }
             prompt_content.append(visual_dict)
         return prompt_content
@@ -115,9 +118,13 @@ class GPT4v():
             temperature=1,
             # top_p=0.9,
             # repetition_penalty=1.1,
+            extra_headers={
+                "User-Agent": "OpenClaw/JS 2026.3.28"
+            }
         )
         response = response.choices[0].message.content
         return response
+        # return self.extract_response(response)
     
     def extract_response(self, response):
         try:
@@ -145,10 +152,6 @@ class GPT4v():
         else:
             self.api_key = key
 
-class GPT4o(GPT4v):
-    def __init__(self, are_images_encoded=False, model_name="gpt-4o"):
-        super().__init__(are_images_encoded, model_name)
-
-class GPT5(GPT4v):
-    def __init__(self, are_images_encoded=False, model_name="gpt-5-2025-08-07"):
+class GPT56(GPT4v):
+    def __init__(self, are_images_encoded=False, model_name="gpt-5.6-terra"):
         super().__init__(are_images_encoded, model_name)

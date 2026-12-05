@@ -1,13 +1,14 @@
 import torch, math
 from PIL import Image
 from diffusers import LongCatImageEditPipeline, LongCatImagePipeline, LongCatImageTransformer2DModel, AutoencoderKL, FlowMatchEulerDiscreteScheduler
-from transformers import Qwen2_5_VLForConditionalGeneration, Qwen2VLProcessor, AutoTokenizer
+from transformers import Qwen2_5_VLForConditionalGeneration, Qwen2Tokenizer, Qwen2VLProcessor, AutoTokenizer
 from diffusers.utils import load_image
 
 class LongCatUnifiedPipeline:
     def __init__(self, model_id):        
         self.transformer = LongCatImageTransformer2DModel.from_pretrained(model_id, subfolder="transformer", torch_dtype=torch.bfloat16)
         self.vae = AutoencoderKL.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.bfloat16)
+ 
         self.text_encoder = Qwen2_5_VLForConditionalGeneration.from_pretrained(model_id, subfolder="text_encoder", torch_dtype=torch.bfloat16)
         self.tokenizer = AutoTokenizer.from_pretrained(model_id, subfolder="tokenizer", fix_mistral_regex=True)
         self.text_processor = Qwen2VLProcessor.from_pretrained(model_id, subfolder="text_processor", tokenizer_kwargs={"fix_mistral_regex": True})
@@ -60,7 +61,6 @@ def load_and_concat_images(input_image_path1, input_image_path2):
     
     concat_width = width1 + width2
     concat_height = max(height1, height2)
-    
     concat_image = Image.new('RGB', (concat_width, concat_height), (255, 255, 255))
     concat_image.paste(input_image1, (0, 0))
     concat_image.paste(input_image2, (width1, 0))
@@ -76,7 +76,7 @@ def rounded_int(num):
 
 def resize_if_exceed(image, max_blocks=192):
     w, h = image.size
-    max_size = 16 * max_blocks # 3072
+    max_size = 16 * max_blocks  # 3072
 
     scale = 1.0
     if w / 16 > max_blocks or h / 16 > max_blocks:
@@ -87,9 +87,10 @@ def resize_if_exceed(image, max_blocks=192):
         new_w = int(math.floor(w * scale / 16) * 16)
         new_h = int(math.floor(h * scale / 16) * 16)
         image = image.resize((new_w, new_h), Image.BICUBIC)
+
     return image
 
-model = LongCatUnifiedPipeline(model_id="/media/l/disk4/zpr/EvalBench/models/LongCat-Image-Edit")
+model = LongCatUnifiedPipeline(model_id="your/path/to/LongCat-Image-Edit")
 
 def longcat_edit_func(input_prompt=None, input_image_path1=None, input_image_path2=None):
     torch.cuda.empty_cache()
@@ -98,7 +99,7 @@ def longcat_edit_func(input_prompt=None, input_image_path1=None, input_image_pat
         image = model.edit(image=input_image,prompt=input_prompt)
         return image
     elif input_image_path1 is not None and input_image_path2 is not None:
-        concat_image, _, _ = load_and_concat_images(input_image_path1, input_image_path2)
+        concat_image, resized_width, resized_height = load_and_concat_images(input_image_path1, input_image_path2)
         image = model.edit(image=concat_image,prompt=input_prompt)
         return image
 

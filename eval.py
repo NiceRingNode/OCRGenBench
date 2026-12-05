@@ -2,8 +2,9 @@
 
 import json,os,argparse,editdistance,re,lpips,torch,cv2
 from PIL import Image
+from dd import compute_dd
+from viescore import VIEScore
 from pytorch_msssim import ms_ssim
-from dd.func import compute_dd
 from paddleocr import PaddleOCR
 from torchvision import transforms
 import numpy as np
@@ -11,19 +12,24 @@ from copy import deepcopy
 from collections import defaultdict
 from natsort import natsorted
 
+os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
+
 parser = argparse.ArgumentParser()
 parser.add_argument('--model',type=str,default='bagel')
-parser.add_argument('--disable_vie',action='store_true')
 opt = parser.parse_args()
 
 def detect_language(prompt):
     chinese_chars = re.findall(r'[\u4e00-\u9fff]', prompt)
     english_chars = re.findall(r'[a-zA-Z]', prompt)
+
     num_chinese = len(chinese_chars)
     num_english = len(english_chars)
+
     total = num_chinese + num_english
+
     if total == 0:
         return "unknown"
+
     if num_chinese >= num_english:
         return "chinese"
     elif num_english > num_chinese:
@@ -38,6 +44,7 @@ def is_vertical_layout(result):
     centers_y = []
 
     for poly in rec_polys:
+        # 使用 axis-aligned bbox，抵抗轻微旋转 / 透视
         xs = [p[0] for p in poly]
         ys = [p[1] for p in poly]
         w = max(xs) - min(xs)
@@ -74,7 +81,7 @@ def sort_vertical(result):
             'center_y': center_y
         })
 
-    # right → left
+    # 右 → 左
     boxes.sort(key=lambda b: -b['center_x'])
 
     columns = []
@@ -163,6 +170,7 @@ def calculate_order_free_CER(doc_pred, doc_gt):
 
     n_pred = len(doc_pred)
 
+    # ---------- decide max concatenation length ----------
     max_gt_len = max(len(g) for g in doc_gt)
     avg_pred_len = sum(len(p) for p in doc_pred) / n_pred if n_pred > 0 else 1
 
@@ -174,6 +182,7 @@ def calculate_order_free_CER(doc_pred, doc_gt):
     max_combo_size = min(n_pred, max(2, estimated_combo))
     max_combo_size = min(max_combo_size, 30)
 
+    # ---------- generate continuous pred candidates ----------
     pred_candidates = []
     for k in range(1, max_combo_size + 1):
         for start in range(n_pred - k + 1):
@@ -185,6 +194,7 @@ def calculate_order_free_CER(doc_pred, doc_gt):
                 'length': k
             })
 
+    # ---------- order-free greedy matching ----------
     used_pred = set()
     total_distance = 0
 
@@ -242,13 +252,13 @@ def calculate_strict_CER(doc_pred, doc_gt):
 
 def extract_quoted_text(prompt):
     pattern = r'''
-        (?<!\\)"(.*?)(?<!\\)"     |   # "..."
-        \\\"(.*?)\\\"             |   # \"...\"
-        (?<!\\)“(.*?)(?<!\\)”     |   # “...”
+        (?<!\\)"(.*?)(?<!\\)"     |   # 英文双引号 "..."
+        \\\"(.*?)\\\"             |   # 转义英文双引号 \"...\"
+        (?<!\\)“(.*?)(?<!\\)”     |   # 中文双引号 “...”
     '''
     matches = re.findall(pattern, prompt, flags=re.DOTALL | re.VERBOSE)
     extracted = []
-    for group in matches:
+    for group in matches: # group = (en, en_escaped, zh) 其中只有一个非空
         for text in group:
             if text and text.strip():
                 extracted.append(text.strip())
@@ -287,20 +297,114 @@ def extract_gt_region(points, image):
         new_image[y1:y2, x1:x2] = (128, 128, 128)
     return result, new_image
 
-if not opt.disable_vie:
-    from viescore import VIEScore
-    # backbone = 'gpt-5-chat-latest'
-    backbone = 'gpt-5'
-    vie_score_for_t2i = VIEScore(backbone=backbone, task='t2i')
-    vie_score_for_lg = VIEScore(backbone=backbone, task='lg')
-    vie_score_for_ast = VIEScore(backbone=backbone, task='artistic_st')
-    vie_score_for_hst = VIEScore(backbone=backbone, task='historical_st')
+backbone = 'gpt-5.6-terra'
+vie_score_for_t2i = VIEScore(backbone=backbone, task='t2i')
+vie_score_for_lg = VIEScore(backbone=backbone, task='lg')
+vie_score_for_ast = VIEScore(backbone=backbone, task='artistic_st')
+vie_score_for_hst = VIEScore(backbone=backbone, task='historical_st')
 
-ocr = PaddleOCR(
-    use_doc_orientation_classify=False,
-    use_doc_unwarping=False,
-    use_textline_orientation=False,
-)
+CHAR_MAX_SIDE = 300
+
+def downscale_for_char(img_path):
+    img = Image.open(img_path).convert('RGB')
+    w, h = img.size
+    long_side = max(w, h)
+    if long_side <= CHAR_MAX_SIDE:
+        return img_path
+    ratio = CHAR_MAX_SIDE / long_side
+    img = img.resize((max(1, int(w * ratio)), max(1, int(h * ratio))), Image.LANCZOS)
+    import tempfile
+    tmp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+    img.save(tmp.name)
+    return tmp.name
+
+def is_char_level(item):
+    basename = os.path.basename(item.get('output_path', '')).lower()
+    return basename.startswith("char_") or "_character_" in basename or item.get('sub_field', '') in ('character', 'char')
+
+_ocr_engines = {}
+
+def get_ocr(key):
+    if key in _ocr_engines:
+        return _ocr_engines[key]
+    if key == 'ppocrv5':
+        engine = PaddleOCR(ocr_version='PP-OCRv5', use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False)
+        _ocr_engines[key] = engine
+        return engine
+    if key == 'ppocrv6':
+        engine = PaddleOCR(ocr_version='PP-OCRv6', use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False)
+        _ocr_engines[key] = engine
+        return engine
+    if key == 'paddlevl':
+        from paddlevl import get_result
+        _ocr_engines[key] = get_result
+        return get_result
+    if key == 'glm':
+        from glm import get_result
+        _ocr_engines[key] = get_result
+        return get_result
+
+def get_engine_key(item):
+    """
+    artistic->ppocrv5, historical->paddlevl, poster/scene/modern->glm,
+    handwritten line/paragraph->paddlevl, handwritten page/interleaved->glm,
+    handwritten character->ppocrv5, slide->None, layout-gen->ppocrv5
+    """
+    field = item.get('field', '')
+    # sub = item.get('sub_field', '')
+    if field == 'artistic': return 'glm'
+    if field == 'historical': return 'glm'
+    if field == 'poster': return 'glm'
+    if field == 'scene': return 'glm'
+    if field == 'modern': return 'glm'
+    if field == 'slide': return 'glm'
+    if field == 'handwritten':
+        output_path = item['output_path']
+        if 'paragraph' in output_path or 'line' in output_path: return 'paddlevl'
+        if 'character' in output_path or 'char' in output_path: return 'glm'
+        return 'glm'  # page, interleaved
+    return 'glm'  # layout-gen, default
+
+def ocr_recognize(item, img_path):
+    """Run OCR, returns (texts: list[str], fmt: 'paddle'|'vl'|None)"""
+    key = get_engine_key(item)
+    if key is None:
+        return None, None
+    if is_char_level(item):
+        img_path = downscale_for_char(img_path)
+    if key == 'ppocrv5':
+        result = get_ocr('ppocrv5').predict(input=img_path)
+        return result, 'paddle'
+    if key == 'ppocrv6':
+        result = get_ocr('ppocrv6').predict(input=img_path)
+        return result, 'paddle'
+    fn = get_ocr(key)
+    text = fn(img_path, 'ocr')
+    lines = [l.strip() for l in text.split('\n') if l.strip()]
+    return lines, 'vl'
+
+def ocr_recognize_crop(item, cropped_np):
+    """Run OCR on cropped numpy array for editing, returns list of texts."""
+    key = get_engine_key(item)
+    # print(f'current item: {item["field"]}, used OCR engine: {key}')
+    if key is None:
+        return []
+    if key == 'ppocrv5':
+        result = get_ocr('ppocrv5').predict(input=cropped_np)
+        result = sort_paddle_ocr_adaptive(result)
+        return result[0]['rec_texts']
+    if key == 'ppocrv6':
+        result = get_ocr('ppocrv6').predict(input=cropped_np)
+        result = sort_paddle_ocr_adaptive(result)
+        return result[0]['rec_texts']
+    fn = get_ocr(key)
+    img = Image.fromarray(cropped_np)
+    import tempfile
+    tmp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+    img.save(tmp.name)
+    text = fn(tmp.name, 'ocr')
+    os.unlink(tmp.name)
+    return [l.strip() for l in text.split('\n') if l.strip()]
 
 lpips_func = lpips.LPIPS(net='alex') 
 
@@ -337,14 +441,19 @@ try:
             metrics[i]['metrics']['VIEScore'] = overall_score
             
             if not (item['task'] == 'naturally_embedded_T2I' or (item['task'] == 'T2I' and item['field'] == 'slide')):
-                result = ocr.predict(input=img_path)
-                if item['field'] == 'historical' and is_vertical_layout(result) and "zh" in os.path.basename(img_path).lower():
-                    sorted_result = sort_vertical(result)
-                else:
-                    sorted_result = sort_paddle_ocr_adaptive(result)
-                lines = extract_gt_lines(prompt)
-                out = calculate_order_free_CER(sorted_result[0]['rec_texts'],lines)
-                metrics[i]['metrics']['AR'] = out['AR']
+                ocr_result, fmt = ocr_recognize(item, img_path)
+                if ocr_result is not None and fmt == 'paddle':
+                    if item['field'] == 'historical' and is_vertical_layout(ocr_result) and "zh" in os.path.basename(img_path).lower():
+                        sorted_result = sort_vertical(ocr_result)
+                    else:
+                        sorted_result = sort_paddle_ocr_adaptive(ocr_result)
+                    lines = extract_gt_lines(prompt)
+                    out = calculate_order_free_CER(sorted_result[0]['rec_texts'],lines)
+                    metrics[i]['metrics']['AR'] = out['AR']
+                elif ocr_result is not None and fmt == 'vl':
+                    lines = extract_gt_lines(prompt)
+                    out = calculate_order_free_CER(ocr_result,lines)
+                    metrics[i]['metrics']['AR'] = out['AR']
         elif item['task'] == 'Editing' or item['task'] == 'naturally_embedded_Editing':
             img_path = item['output_path'].replace('holder',opt.model)
             metrics[i]['output_path'] = img_path
@@ -356,8 +465,6 @@ try:
             if metrics[i].get('metrics') is not None:
                 print('skip:',i,img_path)
                 continue
-            if img_path == './output/firered/scene/Editing/zh_3.png':
-                import pdb;pdb.set_trace()
             print('evaluating:',i,img_path)
             gt_image = Image.open(gt_image_path).convert('RGB')
             width,height = gt_image.size
@@ -372,7 +479,6 @@ try:
             annotations = item['annotations']
             if annotations is None:
                 continue
-            
             metrics[i]['metrics']['AR'] = []
             for anno in annotations:
                 points = anno['points']
@@ -380,10 +486,8 @@ try:
                 points = np.array(points)
                 # cropped_gt = extract_gt_region(points,gt_image)
                 cropped_pred,masked_pred = extract_gt_region(points,pred_image_array)
-                # import pdb;pdb.set_trace()
-                ocr_result_in = ocr.predict(cropped_pred)
-                ocr_result_in = sort_paddle_ocr_adaptive(ocr_result_in)
-                ar_in = calculate_strict_CER(ocr_result_in[0]['rec_texts'],gt_text)
+                rec_texts = ocr_recognize_crop(item, cropped_pred)
+                ar_in = calculate_strict_CER(rec_texts,gt_text)
                 metrics[i]['metrics']['AR'].append(ar_in['AR'])
         elif item['task'] == 'Restoration':
             img_path = item['output_path'].replace('holder',opt.model)
@@ -415,35 +519,57 @@ try:
             if metrics[i].get('metrics') is not None:
                 print('skip:',i,img_path)
                 continue
+            # if item['task'] != 'Super-Resolution':
+            #     continue
             print('evaluating:',i,img_path)
             gt_image = Image.open(gt_image_path).convert('RGB')
             width,height = gt_image.size
-            pred_image = Image.open(img_path).convert('RGB').resize((width, height), resample=Image.LANCZOS)
+            pred_image_raw = Image.open(img_path).convert('RGB')
+            # Super-Resolution: check if output is actually upscaled
+            if item['task'] == 'Super-Resolution':
+                gt_max_side = max(width, height)
+                pred_max_side = max(pred_image_raw.size)
+                if pred_max_side < gt_max_side * 0.5:
+                    metrics[i]['metrics'] = {}
+                    metrics[i]['metrics']['MSSSIM'] = 0.0
+                    print(f'Scene Text Super Resolution: output too small ({pred_max_side} vs GT {gt_max_side}), MSSSIM=0')
+                    continue
+            pred_image = pred_image_raw.resize((width, height), resample=Image.LANCZOS)
+            if min(width, height) <= 160:
+                scale = 161 / min(width, height)
+                new_w, new_h = max(161, int(width * scale)), max(161, int(height * scale))
+                gt_image = gt_image.resize((new_w, new_h), resample=Image.LANCZOS)
+                pred_image = pred_image.resize((new_w, new_h), resample=Image.LANCZOS)
             gt_image = transform(gt_image)[None,:]
             pred_image = transform(pred_image)[None,:]
             ms_ssim_value = ms_ssim(gt_image, pred_image, data_range=1.0, size_average=True)
             metrics[i]['metrics'] = {}
             metrics[i]['metrics']['MSSSIM'] = ms_ssim_value.item()
-        elif item['task'] == 'Layout-Gen':
+        elif item['task'] == 'layout-gen':
             org_img_path = item['input_image_path_1']
             img_path = item['output_path'].replace('holder',opt.model)
             metrics[i]['output_path'] = img_path
             if not os.path.exists(img_path):
                 continue
-            prompt = item['prompt']
             if metrics[i].get('metrics') is not None:
                 print('skip:',i,img_path)
                 continue
             print('evaluating:',i,img_path)
+            prompt = item['prompt']
             _, _, overall_score = vie_score_for_lg.evaluate([org_img_path,img_path], prompt)
             metrics[i]['metrics'] = {}
             metrics[i]['metrics']['VIEScore'] = overall_score
 
-            result = ocr.predict(input=img_path)
-            sorted_result = sort_paddle_ocr_adaptive(result)
-            lines = extract_gt_lines(prompt)
-            out = calculate_order_free_CER(sorted_result[0]['rec_texts'],lines)
-            metrics[i]['metrics']['AR'] = out['AR']
+            ocr_result, fmt = ocr_recognize(item, img_path)
+            if ocr_result is not None and fmt == 'paddle':
+                sorted_result = sort_paddle_ocr_adaptive(ocr_result)
+                lines = extract_gt_lines(prompt)
+                out = calculate_order_free_CER(sorted_result[0]['rec_texts'],lines)
+                metrics[i]['metrics']['AR'] = out['AR']
+            elif ocr_result is not None and fmt == 'vl':
+                lines = extract_gt_lines(prompt)
+                out = calculate_order_free_CER(ocr_result,lines)
+                metrics[i]['metrics']['AR'] = out['AR']
         elif item['task'] == 'Artistic-Style-Transfer':
             input_path1 = item['input_image_path_1']
             output_img_path = item['output_path'].replace('holder',opt.model)
@@ -459,11 +585,16 @@ try:
             metrics[i]['metrics'] = {}
             metrics[i]['metrics']['VIEScore'] = overall_score
 
-            result = ocr.predict(input=output_img_path)
-            sorted_result = sort_paddle_ocr_adaptive(result)
-            lines = extract_gt_lines(prompt)
-            out = calculate_order_free_CER(sorted_result[0]['rec_texts'],lines)
-            metrics[i]['metrics']['AR'] = out['AR']
+            ocr_result, fmt = ocr_recognize(item, output_img_path)
+            if ocr_result is not None and fmt == 'paddle':
+                sorted_result = sort_paddle_ocr_adaptive(ocr_result)
+                lines = extract_gt_lines(prompt)
+                out = calculate_order_free_CER(sorted_result[0]['rec_texts'],lines)
+                metrics[i]['metrics']['AR'] = out['AR']
+            elif ocr_result is not None and fmt == 'vl':
+                lines = extract_gt_lines(prompt)
+                out = calculate_order_free_CER(ocr_result,lines)
+                metrics[i]['metrics']['AR'] = out['AR']
         elif item['task'] == 'Historical-Style-Transfer':
             input_path1 = item['input_image_path_1']
             input_path2 = item['input_image_path_2']
@@ -492,12 +623,18 @@ try:
                 continue
             print('evaluating:',i,img_path)
             dd = compute_dd(pred_path=img_path,gt_path=gt_image_path)
+            print('original dd:',dd)
+            # dd = 1 / (1 + dd.item())
+            # dd = 1 / (1 + max(dd.item(),0))
             dd = np.exp(-dd.item() / 10)
             metrics[i]['metrics'] = {}
             metrics[i]['metrics']['DD'] = dd
 except Exception as e:
     print(e)
 finally:
+    with open(output_json_path,'w',encoding='utf-8') as f:
+        json.dump(metrics,f,indent=4,ensure_ascii=False)
+
     class Summarizer:
         def normalize_metric(self, value, metric_name, higher_better=True):
             if metric_name == 'VIEScore':
@@ -553,6 +690,7 @@ finally:
                     'zh': zh_normalized,
                     'en': en_normalized
                 }
+
             task_score = np.mean(scores) if scores else 0.0
             zh_task_score = np.mean(zh_scores) if scores else 0.0
             en_task_score = np.mean(en_scores) if scores else 0.0
@@ -619,7 +757,7 @@ finally:
         def calculate_T2I_Editing_score(self,metrics,task_name='T2I'):
             score_items = list(filter(lambda t:task_name in t['task'],metrics))
             text_types = set([t['field'] for t in score_items])
-            if score_items[0].get('metrics') is None:
+            if score_items[0].get('metrics') is None: # Editing用的
                 return None,None
             field_to_score = {}
             field_to_details = {}
@@ -632,9 +770,21 @@ finally:
             overall_score = overall * 100
             return overall_score,field_to_details
 
-    with open(output_json_path,'w',encoding='utf-8') as f:
-        json.dump(metrics,f,indent=4,ensure_ascii=False)
-    
+        def calculate_multiaxis_score(self, metrics):
+            AXIS_TASKS = {
+                'GSA': ['T2I', 'layout-gen','Artistic-Style-Transfer'],
+                'PEC': ['Editing', 'Historical-Style-Transfer'],
+                'RSF': ['Dewarping', 'Deshadowing', 'Deblurring', 'Appearance', 'Super-Resolution', 'Scene-Text-Removal', 'Handwriting-Removal', 'Restoration'],
+            }
+            axis_scores = {}
+            for axis, tasks in AXIS_TASKS.items():
+                task_scores = []
+                for task_name in tasks:
+                    score, details, _, _ = self.calculate_task_score(metrics, task_name)
+                    task_scores.append(score if details else 0.0)
+                axis_scores[axis] = np.mean(task_scores) * 100
+            return axis_scores
+
     evaluator = Summarizer()
     overall, task_details, zh_overall_score, en_overall_score = evaluator.calculate_overall_score(metrics, return_details=True)
     field_details = evaluator.calculate_field_score(metrics)
@@ -647,25 +797,27 @@ finally:
     for task in natsorted(task_details['task_scores'].keys()):
         metrics_str = ", ".join([f"{m}: {info['normalized'] * 100:.4f}" for m, info in task_details['task_details'].get(task, {}).items()])
         print(f"* {task}: {task_details['task_scores'][task]:.2f} ({metrics_str})")
+    axis_scores = evaluator.calculate_multiaxis_score(metrics)
 
-    print('\n>>> Chinese and English Performance')
-    print(f'Overall Score ZH: {zh_overall_score:.2f} Overall Score EN: {en_overall_score:.2f}')
-    
     latex_details = task_details['task_details']
-    for task in natsorted(task_details['task_scores'].keys()):
-        metrics_str = ", ".join([f"{m}: (ZH: {info['zh'] * 100:.2f}, EN: {info['en'] * 100:.2f})" for m, info in task_details['task_details'].get(task, {}).items()])
-        print(f"* {task}: {metrics_str}")
+    latex_str = f" & {overall:.2f} & {axis_scores['GSA']:.2f} & {axis_scores['PEC']:.2f} & {axis_scores['RSF']:.2f} & {latex_details['T2I']['VIEScore']['normalized'] * 100:.2f} & {latex_details['T2I']['AR']['normalized'] * 100:.2f} & {latex_details['Editing']['LPIPS']['normalized'] * 100:.2f} & {latex_details['Editing']['AR']['normalized'] * 100:.2f} & {latex_details['Dewarping']['DD']['normalized'] * 100:.2f} & {latex_details['Deshadowing']['MSSSIM']['normalized'] * 100:.2f} & {latex_details['Deblurring']['MSSSIM']['normalized'] * 100:.2f} & {latex_details['Appearance']['MSSSIM']['normalized'] * 100:.2f}"
+    print(latex_str)
+    latex_str = f" & {overall:.2f} & {axis_scores['GSA']:.2f} & {axis_scores['PEC']:.2f} & {axis_scores['RSF']:.2f} & {latex_details['Handwriting-Removal']['MSSSIM']['normalized'] * 100:.2f} & {latex_details['Scene-Text-Removal']['MSSSIM']['normalized'] * 100:.2f} & {latex_details['Artistic-Style-Transfer']['VIEScore']['normalized'] * 100:.2f} & {latex_details['Artistic-Style-Transfer']['AR']['normalized'] * 100:.2f} & {latex_details['Historical-Style-Transfer']['VIEScore']['normalized'] * 100:.2f} & {latex_details['Restoration']['LPIPS']['normalized'] * 100:.2f} & {latex_details['Super-Resolution']['MSSSIM']['normalized'] * 100:.2f} & {latex_details['layout-gen']['VIEScore']['normalized'] * 100:.2f} & {latex_details['layout-gen']['AR']['normalized'] * 100:.2f}"
+    print(latex_str)
 
     print('\n[Field Breakdown]:')
     for field, score in field_details.items():
         print(f"* {field}: {score * 100:.2f}")
+    latex_str = f" & {field_details['modern'] * 100:.2f} & {field_details['historical'] * 100:.2f} & {field_details['handwritten'] * 100:.2f} & {field_details['scene'] * 100:.2f} & {field_details['artistic'] * 100:.2f} & {field_details['slide'] * 100:.2f} & {field_details['poster'] * 100:.2f} & {field_details['layout-gen'] * 100:.2f}"
+    print(latex_str)
 
-    if T2I_overall is not None and T2I_metrics is not None:
-        print('\n[T2I in Different Fields]:')
-        print(f'Overall Score: {T2I_overall:.2f}')
-        for k in natsorted(T2I_metrics.keys()):
-            metrics_str = ", ".join([f"{m}: {info['normalized'] * 100:.4f}" for m, info in T2I_metrics[k].items()])
-            print(f'* {k}: {metrics_str}')
+    print('\n[T2I in Different Fields]:')
+    print(f'Overall Score: {T2I_overall:.2f}')
+    for k in natsorted(T2I_metrics.keys()):
+        metrics_str = ", ".join([f"{m}: {info['normalized'] * 100:.4f}" for m, info in T2I_metrics[k].items()])
+        print(f'* {k}: {metrics_str}')
+    latex_str = f" & {T2I_overall:.2f} & {T2I_metrics['historical']['VIEScore']['normalized'] * 100:.2f} & {T2I_metrics['historical']['AR']['normalized'] * 100:.2f} & {T2I_metrics['handwritten']['VIEScore']['normalized'] * 100:.2f} & {T2I_metrics['handwritten']['AR']['normalized'] * 100:.2f} & {T2I_metrics['scene']['VIEScore']['normalized'] * 100:.2f} & {T2I_metrics['scene']['AR']['normalized'] * 100:.2f} & {T2I_metrics['artistic']['VIEScore']['normalized'] * 100:.2f} & {T2I_metrics['artistic']['AR']['normalized'] * 100:.2f} & {T2I_metrics['slide']['VIEScore']['normalized'] * 100:.2f} & - & {T2I_metrics['poster']['VIEScore']['normalized'] * 100:.2f} & {T2I_metrics['poster']['AR']['normalized'] * 100:.2f}"
+    print(latex_str)
 
     if Editing_overall is not None and Editing_metrics is not None:
         print('\n[Editing in Different Fields]:')
@@ -673,3 +825,23 @@ finally:
         for k in natsorted(Editing_metrics.keys()):
             metrics_str = ", ".join([f"{m}: {info['normalized'] * 100:.4f}" for m, info in Editing_metrics[k].items()])
             print(f'* {k}: {metrics_str}')
+        latex_str = f" & {Editing_overall:.2f} & {Editing_metrics['modern']['LPIPS']['normalized'] * 100:.2f} & {Editing_metrics['modern']['AR']['normalized'] * 100:.2f} & {Editing_metrics['historical']['LPIPS']['normalized'] * 100:.2f} & {Editing_metrics['historical']['AR']['normalized'] * 100:.2f} & {Editing_metrics['handwritten']['LPIPS']['normalized'] * 100:.2f} & {Editing_metrics['handwritten']['AR']['normalized'] * 100:.2f} & {Editing_metrics['scene']['LPIPS']['normalized'] * 100:.2f} & {Editing_metrics['scene']['AR']['normalized'] * 100:.2f} & {Editing_metrics['artistic']['LPIPS']['normalized'] * 100:.2f} & {Editing_metrics['artistic']['AR']['normalized'] * 100:.2f} & {Editing_metrics['slide']['LPIPS']['normalized'] * 100:.2f} & {Editing_metrics['slide']['AR']['normalized'] * 100:.2f} & {Editing_metrics['poster']['LPIPS']['normalized'] * 100:.2f} & {Editing_metrics['poster']['AR']['normalized'] * 100:.2f}"
+        print(latex_str)
+
+    print('\nChinese and English Performance')
+    latex_str = f" & {zh_overall_score:.2f} & {en_overall_score:.2f} & {latex_details['T2I']['VIEScore']['zh'] * 100:.2f} & {latex_details['T2I']['VIEScore']['en'] * 100:.2f} & {latex_details['T2I']['AR']['zh'] * 100:.2f} & {latex_details['T2I']['AR']['en'] * 100:.2f} & {latex_details['Editing']['LPIPS']['zh'] * 100:.2f} & {latex_details['Editing']['LPIPS']['en'] * 100:.2f} & {latex_details['Editing']['AR']['zh'] * 100:.2f} & {latex_details['Editing']['AR']['en'] * 100:.2f} & {latex_details['Dewarping']['DD']['zh'] * 100:.2f} & {latex_details['Dewarping']['DD']['en'] * 100:.2f} & {latex_details['Deshadowing']['MSSSIM']['zh'] * 100:.2f} & {latex_details['Deshadowing']['MSSSIM']['en'] * 100:.2f} & {latex_details['Deblurring']['MSSSIM']['zh'] * 100:.2f} & {latex_details['Deblurring']['MSSSIM']['en'] * 100:.2f} & {latex_details['Appearance']['MSSSIM']['zh'] * 100:.2f} & {latex_details['Appearance']['MSSSIM']['en'] * 100:.2f}"
+    print(latex_str)
+    latex_str = f" & {zh_overall_score:.2f} & {en_overall_score:.2f} & {latex_details['Handwriting-Removal']['MSSSIM']['zh'] * 100:.2f} & - & {latex_details['Scene-Text-Removal']['MSSSIM']['zh'] * 100:.2f} & {latex_details['Scene-Text-Removal']['MSSSIM']['en'] * 100:.2f} & {latex_details['Artistic-Style-Transfer']['VIEScore']['zh'] * 100:.2f} & {latex_details['Artistic-Style-Transfer']['VIEScore']['en'] * 100:.2f} & {latex_details['Artistic-Style-Transfer']['AR']['zh'] * 100:.2f} & {latex_details['Artistic-Style-Transfer']['AR']['en'] * 100:.2f} & {latex_details['Historical-Style-Transfer']['VIEScore']['zh'] * 100:.2f} & - & {latex_details['Restoration']['LPIPS']['zh'] * 100:.2f} & - & {latex_details['Super-Resolution']['MSSSIM']['zh'] * 100:.2f} & {latex_details['Super-Resolution']['MSSSIM']['en'] * 100:.2f} & {latex_details['layout-gen']['VIEScore']['zh'] * 100:.2f} & {latex_details['layout-gen']['VIEScore']['en'] * 100:.2f} & {latex_details['layout-gen']['AR']['zh'] * 100:.2f} & {latex_details['layout-gen']['AR']['en'] * 100:.2f}"
+    print(latex_str)
+    
+    # Multi-axis scores
+    # axis_scores = evaluator.calculate_multiaxis_score(metrics)
+    # print('\n[Multi-Axis Scores]:')
+    # print(f'* Generative Semantic Accuracy (GSA): {axis_scores["GSA"]:.2f}')
+    # print(f'* Perceptual Editing Consistency (PEC): {axis_scores["PEC"]:.2f}')
+    # print(f'* Restorative Structural Fidelity (RSF): {axis_scores["RSF"]:.2f}')
+    # print(f' & {axis_scores["GSA"]:.2f} & {axis_scores["PEC"]:.2f} & {axis_scores["RSF"]:.2f}')
+    # for i in cur_score_items:
+    #     if 'AR' in i['metrics']:
+    #         ars.append(i['metrics']['AR'])
+    # print(ars)
