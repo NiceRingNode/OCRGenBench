@@ -326,6 +326,18 @@
     .rank-cell.rank-2::before { content: '🥈 '; font-size: 15px; }
     .rank-cell.rank-3::before { content: '🥉 '; font-size: 15px; }
 
+    .lb-podium-1 { --podium-color: #aa760c; --podium-tint: rgba(244,194,76,0.18); }
+    .lb-podium-2 { --podium-color: #7b8798; --podium-tint: rgba(169,181,196,0.18); }
+    .lb-podium-3 { --podium-color: #a26336; --podium-tint: rgba(206,147,103,0.18); }
+    .tab-content tbody tr.lb-podium > td {
+      background-image: linear-gradient(var(--podium-tint), var(--podium-tint)) !important;
+    }
+    .lb-podium > .rank-cell,
+    .lb-podium > .model-name {
+      color: var(--podium-color);
+      font-weight: 700;
+    }
+
     /* Score badges */
     .score-best {
       font-weight: 700;
@@ -941,6 +953,15 @@
 
 <script>
 const lbFilters = {source:'all', type:'all'};
+document.querySelectorAll('.tab-content table tbody tr').forEach(row => {
+  const cell = row.cells[0];
+  if (!cell) return;
+  const rank = Number(cell.textContent.trim());
+  if (rank >= 1 && rank <= 3) {
+    row.classList.add('lb-podium', 'lb-podium-' + rank);
+    cell.classList.add('rank-cell', 'rank-' + rank);
+  }
+});
 function lbTab(button, id) {
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
