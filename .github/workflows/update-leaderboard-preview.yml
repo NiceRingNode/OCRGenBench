@@ -33,6 +33,8 @@ jobs:
           from html import escape
           from html.parser import HTMLParser
           from pathlib import Path
+          from hashlib import sha256
+          import re
 
           class LeaderboardParser(HTMLParser):
               def __init__(self):
@@ -93,8 +95,8 @@ jobs:
           def render(models):
               height = 92 + len(models) * 29
               svg = [f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="{height}" viewBox="0 0 900 {height}" role="img" aria-label="OCRGenBench leaderboard preview">
-          <rect x="0.5" y="0.5" width="899" height="{height-1}" rx="5" fill="#ffffff" stroke="#dce6e4"/>
-          <path d="M5.5 0.5H894.5Q899.5 0.5 899.5 5.5V45H0.5V5.5Q0.5 0.5 5.5 0.5Z" fill="#153f37"/>
+          <rect x="0.5" y="0.5" width="899" height="{height-1}" rx="12" fill="#ffffff" stroke="#dce6e4"/>
+          <path d="M12.5 0.5H887.5A12 12 0 0 1 899.5 12.5V45H0.5V12.5A12 12 0 0 1 12.5 0.5Z" fill="#153f37"/>
           <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-variant-numeric="tabular-nums">
           <text x="866" y="28" fill="#e6f5ef" font-size="12" font-weight="500" text-anchor="end">View Full Leaderboard →</text>
           <g fill="#788b85" font-size="10" font-weight="500" letter-spacing="0.7"><text x="50" y="68" text-anchor="middle">RANK</text><text x="100" y="68">MODEL</text><text x="550" y="68">SOURCE</text><text x="704" y="68" text-anchor="end">OCRGenScore</text></g>''']
@@ -109,19 +111,28 @@ jobs:
               return "\n".join(svg) + "\n"
 
           source = Path('leaderboard/index.html').read_text(encoding='utf-8')
-          Path('asset/leaderboard-preview.svg').write_text(
-              render(ranked_models(source)), encoding='utf-8'
+          svg = render(ranked_models(source))
+          Path('asset/leaderboard-preview.svg').write_text(svg, encoding='utf-8')
+          version = sha256(svg.encode('utf-8')).hexdigest()[:12]
+          readme = Path('README.md')
+          updated, count = re.subn(
+              r'\./asset/leaderboard-preview\.svg(?:\?v=[a-f0-9]+)?',
+              lambda _: f'./asset/leaderboard-preview.svg?v={version}',
+              readme.read_text(encoding='utf-8'),
           )
+          if count != 1:
+              raise ValueError('Expected exactly one leaderboard preview image in README.md')
+          readme.write_text(updated, encoding='utf-8')
           PYTHON
       - name: Commit updated preview
         run: |
-          git add asset/leaderboard-preview.svg
+          git add asset/leaderboard-preview.svg README.md
           if git diff --cached --quiet; then
             echo "Preview is already up to date."
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Update leaderboard preview'
+          git commit -m 'Update leaderboard SVG'
           git pull --rebase origin main
           git push origin HEAD:main
