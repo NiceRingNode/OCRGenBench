@@ -120,21 +120,25 @@ jobs:
 
           source = Path('leaderboard/index.html').read_text(encoding='utf-8')
           svg = render(ranked_models(source))
-          Path('asset/leaderboard-preview.svg').write_text(svg, encoding='utf-8')
           version = sha256(svg.encode('utf-8')).hexdigest()[:12]
+          image = Path(f'asset/leaderboard-preview-{version}.svg')
           readme = Path('README.md')
           updated, count = re.subn(
-              r'\./asset/leaderboard-preview\.svg(?:\?v=[a-f0-9]+)?',
-              lambda _: f'./asset/leaderboard-preview.svg?v={version}',
+              r'\./asset/leaderboard-preview(?:-[a-f0-9]{12})?\.svg(?:\?v=[a-f0-9]+)?',
+              lambda _: f'./{image.as_posix()}',
               readme.read_text(encoding='utf-8'),
           )
           if count != 1:
               raise ValueError('Expected exactly one leaderboard preview image in README.md')
+          image.write_text(svg, encoding='utf-8')
           readme.write_text(updated, encoding='utf-8')
+          for old_image in Path('asset').glob('leaderboard-preview*.svg'):
+              if old_image != image:
+                  old_image.unlink()
           PYTHON
       - name: Commit updated preview
         run: |
-          git add asset/leaderboard-preview.svg README.md
+          git add -A -- README.md 'asset/leaderboard-preview*.svg'
           if git diff --cached --quiet; then
             echo "Preview is already up to date."
             exit 0
