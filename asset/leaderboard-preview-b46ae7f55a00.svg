@@ -8,19 +8,19 @@
 <text x="866" y="28" fill="#e6f5ef" font-size="12" font-weight="500" text-anchor="end">View Full Leaderboard →</text>
 <g fill="#788b85" font-size="10" font-weight="500" letter-spacing="0.7"><text x="50" y="68" text-anchor="middle">RANK</text><text x="100" y="68">MODEL</text><text x="550" y="68">SOURCE</text><text x="704" y="68" text-anchor="end">OCRGenScore</text></g>
 <rect x="24" y="80" width="852" height="28" rx="2" fill="#ffffff"/>
-<rect x="24" y="80" width="852" height="28" rx="2" fill="#f4c24c" fill-opacity="0.18"/>
+<rect x="24" y="80" width="852" height="28" rx="2" fill="#f4c24c" fill-opacity="0.10"/>
 <text x="76" y="99" text-anchor="middle" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif" font-size="16">🥇</text>
 <text x="50" y="99" text-anchor="middle" fill="#aa760c" font-size="12" font-weight="700">1</text><text x="100" y="99" fill="#aa760c" font-size="13" font-weight="700">Seedream 5.0 Pro</text>
 <text x="550" y="99" fill="#71877e" font-size="11">Closed</text><text x="704" y="99" text-anchor="end" fill="#216e54" font-size="13" font-weight="600">79.98</text>
 <rect x="730" y="92" width="125" height="5" rx="2" fill="#e5ede8"/><rect x="730" y="92" width="100.0" height="5" rx="2" fill="#56a98b"/>
 <rect x="24" y="109" width="852" height="28" rx="2" fill="#ffffff"/>
-<rect x="24" y="109" width="852" height="28" rx="2" fill="#a9b5c4" fill-opacity="0.18"/>
+<rect x="24" y="109" width="852" height="28" rx="2" fill="#a9b5c4" fill-opacity="0.10"/>
 <text x="76" y="128" text-anchor="middle" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif" font-size="16">🥈</text>
 <text x="50" y="128" text-anchor="middle" fill="#7b8798" font-size="12" font-weight="700">2</text><text x="100" y="128" fill="#7b8798" font-size="13" font-weight="700">Qwen-Image-3.0-Pro</text>
 <text x="550" y="128" fill="#71877e" font-size="11">Closed</text><text x="704" y="128" text-anchor="end" fill="#216e54" font-size="13" font-weight="600">74.17</text>
 <rect x="730" y="121" width="125" height="5" rx="2" fill="#e5ede8"/><rect x="730" y="121" width="92.7" height="5" rx="2" fill="#56a98b"/>
 <rect x="24" y="138" width="852" height="28" rx="2" fill="#ffffff"/>
-<rect x="24" y="138" width="852" height="28" rx="2" fill="#ce9367" fill-opacity="0.18"/>
+<rect x="24" y="138" width="852" height="28" rx="2" fill="#ce9367" fill-opacity="0.10"/>
 <text x="76" y="157" text-anchor="middle" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif" font-size="16">🥉</text>
 <text x="50" y="157" text-anchor="middle" fill="#a26336" font-size="12" font-weight="700">3</text><text x="100" y="157" fill="#a26336" font-size="13" font-weight="700">Nano Banana Pro</text>
 <text x="550" y="157" fill="#71877e" font-size="11">Closed</text><text x="704" y="157" text-anchor="end" fill="#216e54" font-size="13" font-weight="600">72.09</text>
