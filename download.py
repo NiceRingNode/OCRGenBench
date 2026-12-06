@@ -18,7 +18,5 @@ snapshot_download(cache_dir=cache_dir,
     repo_id=opt.repo,
     local_dir_use_symlinks=False,
     resume_download=True,
-    endpoint="https://hf-mirror.com",
-#   force_download=True,
-#   allow_patterns=["*.json", "*.safetensors", "*.bin", "*.py", "*.md", "*.txt"],
+    endpoint="https://hf-mirror.com"
 )
