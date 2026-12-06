@@ -190,7 +190,7 @@ OCRGenBench comprises 3,160 high-quality, manually or AI-assisted annotated samp
 
 ## <div align="center" id="citation">📋 Citation</div> <!-- omit in toc -->
 
-If you find our work helpful, please consider citing our paper:
+If you find our work helpful, please cite our paper:
 
 ```bibtex
 @article{ocrgenbench2025zhang,
