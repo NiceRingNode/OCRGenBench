@@ -186,7 +186,7 @@ OCRGenBench comprises 3,160 high-quality, manually or AI-assisted annotated samp
 
 ## <div align="center" id="leaderboard">🎓 Leaderboard</div> <!-- omit in toc -->
 
-[![OCRGenBench leaderboard preview: top 10 models by OCRGenScore](./asset/leaderboard-preview.svg?v=5b91c6bb5d41)](https://niceringnode.github.io/OCRGenBench/leaderboard/)
+[![OCRGenBench leaderboard preview: top 10 models by OCRGenScore](./asset/leaderboard-preview.svg?v=a9f653ed7a5f)](https://niceringnode.github.io/OCRGenBench/leaderboard/)
 
 ## <div align="center" id="citation">📋 Citation</div> <!-- omit in toc -->
 
