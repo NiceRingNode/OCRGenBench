@@ -105,7 +105,7 @@ jobs:
           <text x="61" y="27" text-anchor="middle" fill="#e6f5ef" font-size="11" font-weight="600" letter-spacing="0.6">TOP {len(models)}</text>
           <text x="112" y="28" fill="#bdd6cc" font-size="12">33 tasks · ZH / EN</text>
           <text x="866" y="28" fill="#e6f5ef" font-size="12" font-weight="500" text-anchor="end">View Full Leaderboard →</text>
-          <g fill="#788b85" font-size="10" font-weight="500" letter-spacing="0.7"><text x="50" y="68" text-anchor="middle">RANK</text><text x="100" y="68">MODEL</text><text x="365" y="68">SOURCE</text><text x="520" y="68" text-anchor="end">OCRGenScore</text><text x="635" y="68" text-anchor="end">GSA</text><text x="745" y="68" text-anchor="end">PEC</text><text x="855" y="68" text-anchor="end">RSF</text></g>''']
+          <g fill="#788b85" font-size="10" font-weight="500" letter-spacing="0.7"><text x="50" y="68" text-anchor="middle">RANK</text><text x="100" y="68">MODEL</text><text x="365" y="68">SOURCE</text><text x="500" y="68" text-anchor="middle">OCRGenScore</text><text x="610" y="68" text-anchor="middle">GSA</text><text x="720" y="68" text-anchor="middle">PEC</text><text x="830" y="68" text-anchor="middle">RSF</text></g>''']
               for i, (name, source, score, gsa, pec, rsf) in enumerate(models):
                   y = 80 + i * 29
                   background = "#ffffff" if i < 3 else ("#f4f8f6" if i % 2 == 0 else "#ffffff")
@@ -121,9 +121,9 @@ jobs:
                       svg.append(f'<rect x="24" y="{y}" width="852" height="28" rx="2" fill="{medal_tints[i]}" fill-opacity="0.10"/>')
                       svg.append(f'<text x="76" y="{y+19}" text-anchor="middle" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif" font-size="16">{medals[i]}</text>')
                   svg.append(f'<text x="50" y="{y+19}" text-anchor="middle" fill="{rank_color}" font-size="12" font-weight="{rank_weight}">{i+1}</text><text x="100" y="{y+19}" fill="{model_color}" font-size="13" font-weight="{model_weight}">{escape(name)}</text>')
-                  svg.append(f'<text x="365" y="{y+19}" fill="#71877e" font-size="11">{escape(source)}</text><text x="520" y="{y+19}" text-anchor="end" fill="#216e54" font-size="13" font-weight="600">{score:.2f}</text>')
-                  for x, value in ((635, gsa), (745, pec), (855, rsf)):
-                      svg.append(f'<text x="{x}" y="{y+19}" text-anchor="end" fill="#496258" font-size="13">{value:.2f}</text>')
+                  svg.append(f'<text x="365" y="{y+19}" fill="#71877e" font-size="11">{escape(source)}</text><text x="500" y="{y+19}" text-anchor="middle" fill="#216e54" font-size="13" font-weight="600">{score:.2f}</text>')
+                  for x, value in ((610, gsa), (720, pec), (830, rsf)):
+                      svg.append(f'<text x="{x}" y="{y+19}" text-anchor="middle" fill="#496258" font-size="13">{value:.2f}</text>')
               svg.append('</g></svg>')
               return "\n".join(svg) + "\n"
 
