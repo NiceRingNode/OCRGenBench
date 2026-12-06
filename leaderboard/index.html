@@ -326,15 +326,15 @@
     .rank-cell.rank-2::before { content: '🥈 '; font-size: 15px; }
     .rank-cell.rank-3::before { content: '🥉 '; font-size: 15px; }
 
-    .lb-podium-1 { --podium-color: #aa760c; --podium-tint: rgba(244,194,76,0.18); }
-    .lb-podium-2 { --podium-color: #7b8798; --podium-tint: rgba(169,181,196,0.18); }
-    .lb-podium-3 { --podium-color: #a26336; --podium-tint: rgba(206,147,103,0.18); }
+    .lb-podium-1 { --podium-tint: rgba(244,194,76,0.10); }
+    .lb-podium-2 { --podium-tint: rgba(169,181,196,0.10); }
+    .lb-podium-3 { --podium-tint: rgba(206,147,103,0.10); }
     .tab-content tbody tr.lb-podium > td {
       background-image: linear-gradient(var(--podium-tint), var(--podium-tint)) !important;
     }
     .lb-podium > .rank-cell,
     .lb-podium > .model-name {
-      color: var(--podium-color);
+      color: var(--text);
       font-weight: 700;
     }
 
