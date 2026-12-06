@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="525" viewBox="0 0 900 525" role="img" aria-label="OCRGenBench leaderboard preview">
+<rect x="1" y="1" width="898" height="523" rx="20" fill="#ffffff" stroke="#dce6e4" stroke-width="2"/>
+<rect x="1" y="1" width="898" height="101" rx="20" fill="#153f37"/>
+<path d="M1 82h898v20H1z" fill="#153f37"/>
+<g font-family="Arial, sans-serif"><text x="34" y="48" fill="#ffffff" font-size="27" font-weight="700">OCRGenBench</text>
+<text x="35" y="77" fill="#bfddd6" font-size="15">Overall leaderboard  ·  Top 6 models</text>
+<text x="864" y="58" fill="#bfddd6" font-size="15" text-anchor="end">View full leaderboard →</text>
+<text x="38" y="135" fill="#778b87" font-size="12" font-weight="700">RANK</text><text x="103" y="135" fill="#778b87" font-size="12" font-weight="700">MODEL</text><text x="559" y="135" fill="#778b87" font-size="12" font-weight="700">SOURCE</text><text x="701" y="135" fill="#778b87" font-size="12" font-weight="700" text-anchor="end">SCORE</text>
+<rect x="20" y="156" width="860" height="46" rx="8" fill="#f3f8f6"/>
+<text x="50" y="186" fill="#62817a" font-size="16" font-weight="700">1</text><text x="103" y="185" fill="#203a35" font-size="17" font-weight="700">Seedream 5.0 Pro</text>
+<text x="559" y="185" fill="#708781" font-size="14">Closed</text><text x="701" y="185" text-anchor="end" fill="#1d7561" font-size="19" font-weight="700">79.98</text>
+<rect x="726" y="174" width="125" height="9" rx="4.5" fill="#e0ebe7"/><rect x="726" y="174" width="100.0" height="9" rx="4.5" fill="#39a88d"/>
+<rect x="20" y="208" width="860" height="46" rx="8" fill="#ffffff"/>
+<text x="50" y="238" fill="#62817a" font-size="16" font-weight="700">2</text><text x="103" y="237" fill="#203a35" font-size="17" font-weight="700">Qwen-Image-3.0-Pro</text>
+<text x="559" y="237" fill="#708781" font-size="14">Closed</text><text x="701" y="237" text-anchor="end" fill="#1d7561" font-size="19" font-weight="700">74.17</text>
+<rect x="726" y="226" width="125" height="9" rx="4.5" fill="#e0ebe7"/><rect x="726" y="226" width="92.7" height="9" rx="4.5" fill="#39a88d"/>
+<rect x="20" y="260" width="860" height="46" rx="8" fill="#f3f8f6"/>
+<text x="50" y="290" fill="#62817a" font-size="16" font-weight="700">3</text><text x="103" y="289" fill="#203a35" font-size="17" font-weight="700">Nano Banana Pro</text>
+<text x="559" y="289" fill="#708781" font-size="14">Closed</text><text x="701" y="289" text-anchor="end" fill="#1d7561" font-size="19" font-weight="700">72.09</text>
+<rect x="726" y="278" width="125" height="9" rx="4.5" fill="#e0ebe7"/><rect x="726" y="278" width="90.1" height="9" rx="4.5" fill="#39a88d"/>
+<rect x="20" y="312" width="860" height="46" rx="8" fill="#ffffff"/>
+<text x="50" y="342" fill="#62817a" font-size="16" font-weight="700">4</text><text x="103" y="341" fill="#203a35" font-size="17" font-weight="700">GPT Image 2</text>
+<text x="559" y="341" fill="#708781" font-size="14">Closed</text><text x="701" y="341" text-anchor="end" fill="#1d7561" font-size="19" font-weight="700">65.59</text>
+<rect x="726" y="330" width="125" height="9" rx="4.5" fill="#e0ebe7"/><rect x="726" y="330" width="82.0" height="9" rx="4.5" fill="#39a88d"/>
+<rect x="20" y="364" width="860" height="46" rx="8" fill="#f3f8f6"/>
+<text x="50" y="394" fill="#62817a" font-size="16" font-weight="700">5</text><text x="103" y="393" fill="#203a35" font-size="17" font-weight="700">Boogu-Image-0.1-Edit</text>
+<text x="559" y="393" fill="#708781" font-size="14">Open</text><text x="701" y="393" text-anchor="end" fill="#1d7561" font-size="19" font-weight="700">63.24</text>
+<rect x="726" y="382" width="125" height="9" rx="4.5" fill="#e0ebe7"/><rect x="726" y="382" width="79.0" height="9" rx="4.5" fill="#39a88d"/>
+<rect x="20" y="416" width="860" height="46" rx="8" fill="#ffffff"/>
+<text x="50" y="446" fill="#62817a" font-size="16" font-weight="700">6</text><text x="103" y="445" fill="#203a35" font-size="17" font-weight="700">FLUX.2-dev</text>
+<text x="559" y="445" fill="#708781" font-size="14">Open</text><text x="701" y="445" text-anchor="end" fill="#1d7561" font-size="19" font-weight="700">63.00</text>
+<rect x="726" y="434" width="125" height="9" rx="4.5" fill="#e0ebe7"/><rect x="726" y="434" width="78.8" height="9" rx="4.5" fill="#39a88d"/>
+<text x="35" y="505" fill="#81938f" font-size="13">OCRGenScore  ·  Click to explore all models and metrics</text></g></svg>

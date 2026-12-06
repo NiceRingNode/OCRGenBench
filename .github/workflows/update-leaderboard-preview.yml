@@ -1,0 +1,129 @@
+name: Update leaderboard preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - leaderboard/index.html
+      - .github/workflows/update-leaderboard-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: leaderboard-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update-preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Generate preview from leaderboard
+        run: |
+          python - <<'PYTHON'
+          from decimal import Decimal, InvalidOperation
+          from html import escape
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class LeaderboardParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_table = False
+                  self.in_body = False
+                  self.row = None
+                  self.cell = None
+                  self.rows = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "table":
+                      self.in_table = dict(attrs).get("id") == "new-overall"
+                  elif self.in_table and tag == "tbody":
+                      self.in_body = True
+                  elif self.in_table and self.in_body and tag == "tr":
+                      self.row = []
+                  elif self.row is not None and tag == "td":
+                      self.cell = []
+
+              def handle_data(self, text):
+                  if self.cell is not None:
+                      self.cell.append(text)
+
+              def handle_endtag(self, tag):
+                  if tag == "td" and self.cell is not None:
+                      self.row.append(" ".join("".join(self.cell).split()))
+                      self.cell = None
+                  elif tag == "tr" and self.row is not None:
+                      self.rows.append(self.row)
+                      self.row = None
+                  elif tag == "tbody":
+                      self.in_body = False
+                  elif tag == "table":
+                      self.in_table = False
+
+
+          def top_models(source):
+              parser = LeaderboardParser()
+              parser.feed(source)
+              models = []
+              for row in parser.rows:
+                  if len(row) < 5:
+                      raise ValueError(f"Incomplete leaderboard row: {row!r}")
+                  name, source, score_text = row[1], row[2], row[4]
+                  try:
+                      score = Decimal(score_text)
+                  except InvalidOperation as error:
+                      raise ValueError(f"Invalid OCRGenScore for {name}: {score_text}") from error
+                  if not score.is_finite() or not 0 <= score <= 100:
+                      raise ValueError(f"OCRGenScore must be between 0 and 100: {name}")
+                  models.append((name, source, score))
+              if not models:
+                  raise ValueError("No results found in table #new-overall; check the HTML structure.")
+              return sorted(models, key=lambda model: -model[2])[:6]
+
+
+          def render(models):
+              height = 213 + len(models) * 52
+              svg = [f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="{height}" viewBox="0 0 900 {height}" role="img" aria-label="OCRGenBench leaderboard preview">
+          <rect x="1" y="1" width="898" height="{height-2}" rx="20" fill="#ffffff" stroke="#dce6e4" stroke-width="2"/>
+          <rect x="1" y="1" width="898" height="101" rx="20" fill="#153f37"/>
+          <path d="M1 82h898v20H1z" fill="#153f37"/>
+          <g font-family="Arial, sans-serif"><text x="34" y="48" fill="#ffffff" font-size="27" font-weight="700">OCRGenBench</text>
+          <text x="35" y="77" fill="#bfddd6" font-size="15">Overall leaderboard  ·  Top {len(models)} models</text>
+          <text x="864" y="58" fill="#bfddd6" font-size="15" text-anchor="end">View full leaderboard →</text>
+          <text x="38" y="135" fill="#778b87" font-size="12" font-weight="700">RANK</text><text x="103" y="135" fill="#778b87" font-size="12" font-weight="700">MODEL</text><text x="559" y="135" fill="#778b87" font-size="12" font-weight="700">SOURCE</text><text x="701" y="135" fill="#778b87" font-size="12" font-weight="700" text-anchor="end">SCORE</text>''']
+              for i, (name, source, score) in enumerate(models):
+                  y = 156 + i * 52
+                  background = "#f3f8f6" if i % 2 == 0 else "#ffffff"
+                  svg.append(f'<rect x="20" y="{y}" width="860" height="46" rx="8" fill="{background}"/>')
+                  svg.append(f'<text x="50" y="{y+30}" fill="#62817a" font-size="16" font-weight="700">{i+1}</text><text x="103" y="{y+29}" fill="#203a35" font-size="17" font-weight="700">{escape(name)}</text>')
+                  svg.append(f'<text x="559" y="{y+29}" fill="#708781" font-size="14">{escape(source)}</text><text x="701" y="{y+29}" text-anchor="end" fill="#1d7561" font-size="19" font-weight="700">{score:.2f}</text>')
+                  svg.append(f'<rect x="726" y="{y+18}" width="125" height="9" rx="4.5" fill="#e0ebe7"/><rect x="726" y="{y+18}" width="{Decimal("1.25")*score:.1f}" height="9" rx="4.5" fill="#39a88d"/>')
+              svg.append(f'<text x="35" y="{height-20}" fill="#81938f" font-size="13">OCRGenScore  ·  Click to explore all models and metrics</text></g></svg>')
+              return "\n".join(svg) + "\n"
+
+          source = Path('leaderboard/index.html').read_text(encoding='utf-8')
+          Path('asset/leaderboard-preview.svg').write_text(
+              render(top_models(source)), encoding='utf-8'
+          )
+          PYTHON
+      - name: Commit updated preview
+        run: |
+          git add asset/leaderboard-preview.svg
+          if git diff --cached --quiet; then
+            echo "Preview is already up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update leaderboard preview'
+          git pull --rebase origin main
+          git push origin HEAD:main
