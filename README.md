@@ -22,6 +22,8 @@
 
 ### 📌 Pinned
 
+- 🚀 **[December 2026]** We have updated the new data (from 1,060 to 3,160 samples) on [Hugging Face](https://huggingface.co/datasets/PeirongZhang/OCRGenBench) and the evaluation code here. We provide off-the-shelf implementations of multiple models to enable straightforward evaluation.
+  
 - 🎉🎉🎉 **[November 2026]** Our paper has been accepted to SCIENCE CHINA Information Sciences (SCIS)! The dataset has been extended to 3,160 samples (previously 1,060 samples) and evaluation process has been improved. We will upload the new data and evaluation code as soon as possible.
  
 - 🚀 **[April 2026]** [Dataset](https://huggingface.co/datasets/PeirongZhang/OCRGenBench) and evaluation scripts are published.
