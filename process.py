@@ -19,7 +19,7 @@ for field in subfields:
         gt_images = list(filter(lambda x:'-gt' in x,images))
         input_images = list(set(images) - set(gt_images))
         for json_path in natsorted(json_paths):
-            name = json_path.split('/')[-1].replace('.json','')
+            name = Path(json_path).stem
             with open(json_path,'r',encoding='utf-8') as f:
                 data = json.load(f)
             if len(gt_images) > 0:
@@ -53,7 +53,7 @@ for field in subfields:
             files = list(filter(lambda x:not x.endswith('.psd'),files))
             json_paths = list(filter(lambda x:x.endswith('.json'),files))
             for json_path in natsorted(json_paths):
-                name = json_path.split('/')[-1].replace('.json','')
+                name = Path(json_path).stem
                 with open(json_path,'r',encoding='utf-8') as f:
                     data = json.load(f)
                 images = glob.glob(f'./OCRGenBench/{field}/{task}/images/{name}/*')
@@ -75,11 +75,8 @@ for field in subfields:
             files = [str(f) for f in Path(f'./OCRGenBench/{field}/{task}').rglob('*') if f.is_file()]
             files = list(filter(lambda x:not x.endswith('.psd'),files))
             json_paths = list(filter(lambda x:x.endswith('.json'),files))
-            gt_images = list(filter(lambda x:'-gt' in x,images))
-            mask_images = list(filter(lambda x:'-mask' in x,images))
-            input_images = list(set(images) - set(gt_images) - set(mask_images))
             for json_path in natsorted(json_paths):
-                name = json_path.split('/')[-1].replace('.json','')
+                name = Path(json_path).stem
                 with open(json_path,'r',encoding='utf-8') as f:
                     data = json.load(f)
                 test_cases.append({
@@ -103,7 +100,7 @@ for field in subfields:
             gt_images = list(filter(lambda x:'-gt' in x,images))
             input_images = list(set(images) - set(gt_images))
             for json_path in natsorted(json_paths):
-                name = json_path.split('/')[-1].replace('.json','')
+                name = Path(json_path).stem
                 with open(json_path,'r',encoding='utf-8') as f:
                     data = json.load(f)
                 if len(gt_images) > 0:
@@ -135,7 +132,7 @@ for field in subfields:
         elif 'T2I' in task:
             json_paths = [str(f) for f in Path(f'./OCRGenBench/{field}/{task}').rglob('*') if f.is_file()]
             for json_path in natsorted(json_paths):
-                name = json_path.split('/')[-1].replace('.json','')
+                name = Path(json_path).stem
                 with open(json_path,'r',encoding='utf-8') as f:
                     data = json.load(f)
                 test_cases.append({
@@ -158,7 +155,7 @@ for field in subfields:
             gt_images = list(filter(lambda x:'-gt' in x,images))
             input_images = list(set(images) - set(gt_images))
             for json_path in natsorted(json_paths):
-                name = json_path.split('/')[-1].replace('.json','')
+                name = Path(json_path).stem
                 with open(json_path,'r',encoding='utf-8') as f:
                     data = json.load(f)
                 if len(gt_images) > 0:
